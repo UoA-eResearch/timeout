@@ -363,30 +363,30 @@ Writes a self-contained page to `docs/index.html`, served with GitHub Pages at h
 ## Dataset Statistics
 
 **Supplements dataset:**
-- Total videos: 38079
+- Total videos: 38851
 - Breakdown by source:
-- Instagram    10815
-- TikTok        9893
-- Facebook      9599
-- YouTube       7772
+- Instagram    11017
+- TikTok       10101
+- Facebook      9825
+- YouTube       7908
 
 **Timeout dataset:**
-- Total videos: 6027
+- Total videos: 6135
 - Breakdown by source:
-- Instagram    2081
-- TikTok       1899
-- Facebook     1664
-- YouTube       383
+- Instagram    2106
+- TikTok       1939
+- Facebook     1701
+- YouTube       389
 
 **Distress dataset:**
-- Total videos: 47903
+- Total videos: 49998
 - Breakdown by source:
-- Facebook     15506
-- Instagram    13863
-- TikTok       11737
-- YouTube       6797
+- Facebook     16231
+- Instagram    14494
+- TikTok       12298
+- YouTube       6975
 
-*Last updated: 2026-11-28 06:56:29 UTC*
+*Last updated: 2026-11-29 06:58:16 UTC*
 
 
 ## Repository Structure
