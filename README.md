@@ -65,6 +65,9 @@ torsocks python3 src/run_googlesearch.py
 
 # Or use the --use-tor flag
 python3 src/run_googlesearch.py --use-tor
+
+# Don't search: just resolve goto links an earlier run couldn't (see below)
+python3 src/run_googlesearch.py --resolve-only
 ```
 
 #### How it works:
@@ -72,7 +75,7 @@ python3 src/run_googlesearch.py --use-tor
 1. Searches the Google "Short videos" section for the specified search terms
 2. Scrolls to load more results and clicks "More results" button
 3. Scrapes video metadata: link, duration, title, source, author
-   - `https://www.google.com/goto?url=...` redirect links are resolved to the destination URL
+   - `https://www.google.com/goto?url=...` redirect links are resolved to the destination URL. A link Google won't resolve at the time (e.g. while it's rate-limiting the runner) is saved as the goto link and retried on the next run; `--resolve-only` retries them without searching. Resolved links often turn out to be videos already listed, which are then merged
    - Query parameters that don't identify the video (`hl`, `si`, `utm_*` etc.) are stripped so duplicates match; only `v`, `story_fbid`, `fbid` and `id` are kept
    - Links are deduplicated by platform video ID, so e.g. Instagram `/p/ID/` and `/reel/ID/` or YouTube `/shorts/ID` and `/watch?v=ID` count once
 4. Combines results with previous data
@@ -91,9 +94,9 @@ python3 src/run_googlesearch.py --use-tor
 
 **Distress dataset:**
 - `data/distress.csv` - Full results with columns: link, duration, title, source, author, search_terms, first_seen
+- `data/distress_links.txt` - Just the links, one per line
 
 `search_terms` lists every search term that has returned the video, and `first_seen` is the date the scraper first found it. Both were added in November 2026, so `first_seen` is blank for videos found before then, and `search_terms` only covers searches since then.
-- `data/distress_links.txt` - Just the links, one per line
 
 #### IP Blocking Protection:
 
@@ -379,30 +382,30 @@ Scripts behind the supplements coding validation, kept so the reported figures c
 ## Dataset Statistics
 
 **Supplements dataset:**
-- Total videos: 40004
+- Total videos: 39987
 - Breakdown by source:
-- Instagram    11356
-- TikTok       10418
-- Facebook     10162
-- YouTube       8068
+- Instagram    11352
+- TikTok       10415
+- Facebook     10158
+- YouTube       8062
 
 **Timeout dataset:**
-- Total videos: 6284
+- Total videos: 6281
 - Breakdown by source:
 - Instagram    2137
-- TikTok       2003
+- TikTok       2002
 - Facebook     1751
-- YouTube       393
+- YouTube       391
 
 **Distress dataset:**
-- Total videos: 52542
+- Total videos: 52527
 - Breakdown by source:
-- Facebook     16976
-- Instagram    15188
-- TikTok       13096
-- YouTube       7282
+- Facebook     16970
+- Instagram    15184
+- TikTok       13094
+- YouTube       7279
 
-*Last updated: 2026-12-03 03:31:51 UTC*
+*Last updated: 2026-12-03 22:57:33 UTC*
 
 
 ## Repository Structure

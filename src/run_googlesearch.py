@@ -383,6 +383,29 @@ def scrape_dataset(driver, name, use_tor=False, retries=3, delay=30):
     return new, total, driver
 
 
+def resolve_existing(name):
+    """Resolve goto links an earlier run couldn't (they stay as goto links when Google refuses the redirect), merging
+    any that turn out to be a video already listed. Returns the number resolved and the number merged"""
+    csv_path = f"data/{name}.csv"
+    df = pd.read_csv(csv_path)
+    goto = df.link.str.startswith("https://www.google.com/goto?")
+    df.loc[goto, "link"] = df.loc[goto, "link"].map(resolve_google_goto)
+    resolved = int((goto & ~df.link.str.startswith("https://www.google.com/goto?")).sum())
+    # A merged video keeps every search term that found it, and the earliest first_seen (blank, meaning seen before
+    # first_seen was recorded, counts as earliest)
+    keys = df.link.map(video_key)
+    out = drop_duplicate_videos(df)
+    out_keys = out.link.map(video_key)
+    out["search_terms"] = out_keys.map(df.groupby(keys)["search_terms"].agg(join_terms))
+    if "first_seen" in df:
+        out["first_seen"] = out_keys.map(df.groupby(keys)["first_seen"].agg(lambda d: None if d.isna().any() else d.min()))
+    out = out.sort_values(by="link")
+    out.to_csv(csv_path, index=False)
+    out.link.drop_duplicates().to_csv(f"data/{name}_links.txt", index=False, header=False)
+    print(f"{name}: resolved {resolved} of {int(goto.sum())} goto links; {len(df) - len(out)} were videos already listed")
+    return resolved, len(df) - len(out)
+
+
 def start_driver(use_tor=False):
     """Start a Chrome session (undetected-chromedriver) matching the installed Chrome version"""
     # Configure Chrome options for headless mode
@@ -441,7 +464,17 @@ def main():
                         help='Attempts per search term before giving up on a dataset, with a fresh browser and a growing wait between attempts (default: 3)')
     parser.add_argument('--delay', type=float, default=30,
                         help='Average seconds to wait between searches, randomised by +/-50%% (default: 30)')
+    parser.add_argument('--resolve-only', action='store_true',
+                        help="Don't search: just resolve goto links left in the saved results by an earlier run")
     args = parser.parse_args()
+
+    if args.resolve_only:
+        if args.use_tor:
+            session.proxies = {"http": "socks5h://localhost:9050", "https": "socks5h://localhost:9050"}
+        for name in args.dataset:
+            resolve_existing(name)
+        update_readme_stats({name: pd.read_csv(f"data/{name}.csv") for name in DATASETS if os.path.exists(f"data/{name}.csv")})
+        return
 
     print("=" * 80)
     print("Google Search Scraper for Menopause Supplements/Vitamins, Parenting Timeout and Youth Psychological Distress")
