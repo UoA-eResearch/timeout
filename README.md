@@ -128,24 +128,23 @@ Common cron schedules:
 - `0 0 * * 0` - Weekly on Sunday at midnight
 - `0 0 1 * *` - Monthly on the 1st at midnight
 
-### 2. Downloading Videos
-
-To download videos from the collected links, use `yt-dlp`:
+### 2. Downloading Videos (`scripts/download_videos.sh`)
 
 ```bash
-# Download timeout videos
-yt-dlp --download-archive timeout_archive.log --write-info-json --output "%(title).100B [%(id)s].%(ext)s" --batch-file data/timeout_links.txt --paths timeout_videos
+scripts/download_videos.sh timeout
+scripts/download_videos.sh supplements
+scripts/download_videos.sh distress
 
-# Download supplements videos
-yt-dlp --download-archive supplements_archive.log --write-info-json --output "%(title).100B [%(id)s].%(ext)s" --batch-file data/supplements_links.txt --paths supplements_videos
-
-# Download distress videos (preferring <=720p H.264, which keeps files small and avoids AV1, which the LLM server can't decode)
-yt-dlp --download-archive distress_archive.log --write-info-json --output "%(title).100B [%(id)s].%(ext)s" -S "res:720,vcodec:h264" --batch-file data/distress_links.txt --paths distress_videos
+# A slower retry for videos YouTube ("confirm you're not a bot") or Facebook (login walls) blocked for requesting too
+# fast: one process per platform with long pauses. Best run a few hours later
+scripts/download_videos.sh distress --slow
 ```
 
-This downloads:
-- Video files to `{dataset}_videos/`
+The script splits `data/{dataset}.csv`'s links by platform and runs `yt-dlp` on each platform's links in parallel chunks, downloading:
+- Video files to `{dataset}_videos/` (which can be a symlink to a bigger disk), at up to 720p and preferring H.264, which keeps files small and avoids AV1, which the LLM server can't decode
 - Metadata JSON files (`.info.json`) with video information
+
+A download archive (`downloads/{dataset}/archive.txt`) records finished videos, so a rerun only tries links that are new or failed before. The first run builds the archive from the videos already in `{dataset}_videos/`. Logs are in `downloads/{dataset}/`, and the script ends with a count of errors by kind. It stops if the disk has less than `MIN_FREE_GB` (default 20) GB free. Some videos can't be downloaded at all: deleted or private posts, and many Instagram and Facebook posts that need a login.
 
 ### 3. Video Analysis (`src/batch_LLM.py`)
 
@@ -273,16 +272,17 @@ python3 src/join_results.py --dataset distress
 
 `run_pipeline.sh` runs the entire pipeline end-to-end:
 
-1. Downloads new videos with **yt-dlp**
-2. Runs **batch_LLM.py** to analyze each video
-3. Runs **join_results.py** to merge results into Excel files
-4. Commits and pushes any updated data files back to the repository
+1. With `--scrape`, scrapes the Google search results for every search term (**run_googlesearch.py**), under `xvfb-run` if it's installed
+2. Downloads new videos with **scripts/download_videos.sh**
+3. Runs **batch_LLM.py** to analyze each video
+4. Runs **join_results.py** to merge results into Excel files
+5. Commits and pushes any updated data files back to the repository (skip with `--no-push`)
 
 #### Prerequisites
 
-- `yt-dlp` installed and on `$PATH`
-- Python environment with `requirements.txt` installed (see [Installation](#installation))
-- GPU with ~78 GB VRAM for the LLM step (can be skipped if results already exist)
+- `yt-dlp` and `ffmpeg` installed and on `$PATH`
+- Python environment with `requirements.txt` installed (see [Installation](#installation)), plus `requirements-googlesearch.txt` and Chrome for `--scrape`
+- The LLM server (see [Video Analysis](#3-video-analysis-srcbatch_llmpy)) for the LLM step (can be skipped if results already exist)
 - Git credentials configured (or set `GIT_USER_NAME` / `GIT_USER_EMAIL` environment variables)
 
 #### Run the pipeline
@@ -295,21 +295,29 @@ python3 src/join_results.py --dataset distress
 ./run_pipeline.sh timeout
 ./run_pipeline.sh supplements
 ./run_pipeline.sh distress
+
+# A complete run: scrape every search term first, and leave the results uncommitted for checking
+./run_pipeline.sh --scrape --no-push distress
 ```
+
+Every step resumes: the download archive skips videos already downloaded and `batch_LLM.py` skips videos already coded, so a stopped run can just be started again. A long run is best started with `nohup` (or in `tmux`). To re-code a dataset after changing its prompt, first move its results folder aside (e.g. `mv distress_results distress_results_v1`), which also keeps the earlier coding for comparison.
 
 #### Environment variables
 
 | Variable | Default | Description |
 |---|---|---|
+| `LLM_PYTHONPATH` | `$PYTHONPATH` | `PYTHONPATH` for the LLM step only, if its packages are installed in a separate folder (e.g. `pip install --target .venv/llm-deps openai ffmpeg-python`, then `LLM_PYTHONPATH=.venv/llm-deps`), which keeps them away from the scraper's selenium |
+| `MIN_FREE_GB` | `20` | Stop downloading when the videos' disk has less free space than this |
 | `GIT_USER_NAME` | `pipeline-bot` | Name used for the automated git commit |
 | `GIT_USER_EMAIL` | `pipeline-bot@users.noreply.github.com` | Email used for the automated git commit |
 
 #### What happens
 
-1. **yt-dlp** downloads every URL in `data/{dataset}_links.txt` into `{dataset}_videos/`, writing a `.info.json` metadata file alongside each video. Videos that have already been downloaded are skipped automatically.
-2. **batch_LLM.py** processes each video and writes a `.result.json` file to `{dataset}_results/`. Already-processed videos are skipped.
-3. **join_results.py** reads all result JSONs, joins them with the yt-dlp metadata, and saves `data/{dataset}_LLM_results.xlsx`.
-4. A `git pull --rebase` is performed, changed data files are staged, and a timestamped commit is pushed.
+1. With `--scrape`, **run_googlesearch.py** searches every term in `data/{dataset}_search_terms.txt` (6 retries per term, 45 s apart) and adds new links to `data/{dataset}.csv` and `data/{dataset}_links.txt`.
+2. **scripts/download_videos.sh** downloads every link in `data/{dataset}.csv` into `{dataset}_videos/`, writing a `.info.json` metadata file alongside each video and skipping videos already downloaded.
+3. **batch_LLM.py** processes each video with 8 workers (matching the vLLM server's 8 concurrent sequences) and writes a `.result.json` file to `{dataset}_results/`. Already-processed videos are skipped.
+4. **join_results.py** reads all result JSONs, joins them with the yt-dlp metadata, and saves `data/{dataset}_LLM_results.xlsx`.
+5. Changed data files (and the README's dataset statistics) are committed, rebased onto any newer commits (such as the daily scrape) and pushed. If both changed the same CSV, the rebase stops for the conflict to be resolved by hand.
 
 ---
 
@@ -360,6 +368,14 @@ python3 src/generate_sankey.py
 
 Writes a self-contained page to `docs/index.html`, served with GitHub Pages at https://uoa-eresearch.github.io/timeout/ (Settings → Pages → deploy from branch `main`, folder `/docs`). The analysis workflow regenerates it whenever the Excel results or the coding rules change.
 
+### 8. Validation Scripts (`scripts/validation/`)
+
+Scripts behind the supplements coding validation, kept so the reported figures can be reproduced. Reviewers' returned sheets aren't in the repository; pass their paths in.
+
+- `build_ab_review.py` draws a sample of posts, and once it has been coded with the current prompt, writes a blind A/B review sheet comparing the two codings, with its key kept outside the repository while the review is under way. It rebuilds `data/validation/ab_review_v1.xlsx` and its key exactly from the September 2026 coding (`git show b5cf1c8:data/pipeline_stages.xlsx`); its docstring gives the steps.
+- `score_ab_review.py` scores a returned A/B sheet against its key: how often reviewers preferred each coding, or found both fine. For Amore's review of `ab_review_v1` (`--exclude 20 121`, the two posts she found weren't about menopause), the new coding's category was acceptable for 71% of posts compared vs 30% for the old, and its target group for 88% vs 55%.
+- `score_category_review.py` scores a run of the prompt over the validation sample (`validation_sample_v1`) against a reviewer's checked categories, over all reviewed posts and those held out from the exemplars.
+
 ## Dataset Statistics
 
 **Supplements dataset:**
@@ -393,7 +409,10 @@ Writes a self-contained page to `docs/index.html`, served with GitHub Pages at h
 
 ```
 .
-├── run_pipeline.sh             # End-to-end pipeline script (yt-dlp → LLM → join → push)
+├── run_pipeline.sh             # End-to-end pipeline script (scrape → yt-dlp → LLM → join → push)
+├── scripts/
+│   ├── download_videos.sh      # Download a dataset's videos with yt-dlp (parallel, resumable)
+│   └── validation/             # Build and score the supplements coding validation reviews
 ├── src/                        # Python scripts
 │   ├── run_googlesearch.py     # Google search scraping script
 │   ├── batch_LLM.py            # Video analysis script using an omnimodal LLM
