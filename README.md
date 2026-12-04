@@ -398,14 +398,14 @@ Scripts behind the supplements coding validation, kept so the reported figures c
 - YouTube       391
 
 **Distress dataset:**
-- Total videos: 52527
+- Total videos: 53056
 - Breakdown by source:
-- Facebook     16970
-- Instagram    15184
-- TikTok       13094
-- YouTube       7279
+- Facebook     17199
+- Instagram    15327
+- TikTok       13187
+- YouTube       7343
 
-*Last updated: 2026-12-03 22:57:33 UTC*
+*Last updated: 2026-12-04 03:56:00 UTC*
 
 
 ## Repository Structure
