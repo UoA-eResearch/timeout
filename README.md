@@ -405,7 +405,7 @@ Scripts behind the supplements coding validation, kept so the reported figures c
 - TikTok       15216
 - YouTube       8076
 
-*Last updated: 2026-12-09 07:00:56 UTC*
+*Last updated: 2026-12-11 02:17:46 UTC*
 
 
 ## Repository Structure
