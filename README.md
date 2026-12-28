@@ -382,30 +382,30 @@ Scripts behind the supplements coding validation, kept so the reported figures c
 ## Dataset Statistics
 
 **Supplements dataset:**
-- Total videos: 50542
+- Total videos: 50530
 - Breakdown by source:
-- Instagram    14428
-- TikTok       13227
-- Facebook     13175
-- YouTube       9712
+- Instagram    14430
+- TikTok       13228
+- Facebook     13165
+- YouTube       9707
 
 **Timeout dataset:**
-- Total videos: 7862
+- Total videos: 7853
 - Breakdown by source:
-- TikTok       2594
-- Instagram    2527
-- Facebook     2290
+- TikTok       2591
+- Instagram    2524
+- Facebook     2287
 - YouTube       451
 
 **Distress dataset:**
-- Total videos: 81588
+- Total videos: 81426
 - Breakdown by source:
-- Facebook     26198
-- Instagram    23453
-- TikTok       21519
-- YouTube      10418
+- Facebook     26114
+- Instagram    23421
+- TikTok       21508
+- YouTube      10383
 
-*Last updated: 2026-12-27 06:49:27 UTC*
+*Last updated: 2026-12-28 03:48:29 UTC*
 
 
 ## Repository Structure
